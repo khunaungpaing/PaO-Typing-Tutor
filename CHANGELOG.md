@@ -6,6 +6,7 @@ All notable changes to **Pa-O Typing Tutor** are documented in this file.
 
 ### Fixed
 - **Shifted QWERTY Key Mapping (`ဂ` and all shifted digit/symbol keys)**: Normalized Qt's shifted key codes (such as `Key_Colon` when pressing `Shift + ;`) back to their physical US-QWERTY base keys (`Key_Semicolon` → `ဂ`, `<` → `၊`, `>` → `။`, `{` → `ဧ`, `}` → `ဪ`, `|` → `ၑ`, `~` → `ဎ`, and shifted number keys `1`–`7`) so every Shift-layer Pa-O character types and highlights accurately.
+- **In-App Updater SSL Verification**: Added `certifi` and `build_ssl_context()` (with OS CA bundle fallback) in `core/updater.py` and `workers/update_worker.py` to prevent `[SSL: CERTIFICATE_VERIFY_FAILED]` errors in packaged macOS/standalone builds.
 
 ### Added
 - **Lesson View Zoom & Width Controls**:

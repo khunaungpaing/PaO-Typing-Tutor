@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import ssl
 import sys
 import tempfile
 import urllib.error
@@ -12,6 +13,42 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
+try:
+    import certifi
+except ImportError:  # Fallback to OS CA bundles when certifi is unavailable.
+    certifi = None
+
+
+_SYSTEM_CA_CANDIDATES: tuple[str, ...] = (
+    "/etc/ssl/cert.pem",
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+)
+
+
+def build_ssl_context() -> ssl.SSLContext:
+    """Build an HTTPS SSLContext using certifi or an existing system CA bundle.
+
+    Packaged macOS bundles and standalone Python installs often have a compiled-in
+    OpenSSL CA path that does not exist on the end user's machine, triggering
+    SSL: CERTIFICATE_VERIFY_FAILED. Preferring certifi's bundled CAs (or the OS
+    CA bundle when certifi is absent) avoids relying on that build-time path.
+    """
+    if certifi is not None:
+        cafile = certifi.where()
+        if Path(cafile).is_file():
+            return ssl.create_default_context(cafile=cafile)
+
+    default_cafile = ssl.get_default_verify_paths().cafile
+    if default_cafile and Path(default_cafile).is_file():
+        return ssl.create_default_context(cafile=default_cafile)
+
+    for candidate in _SYSTEM_CA_CANDIDATES:
+        if Path(candidate).is_file():
+            return ssl.create_default_context(cafile=candidate)
+
+    return ssl.create_default_context()
 
 
 @dataclass
@@ -146,7 +183,7 @@ def fetch_latest_release(repo: str, current_version: str, timeout: float = 10.0)
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with urllib.request.urlopen(req, timeout=timeout, context=build_ssl_context()) as response:
             payload = response.read().decode("utf-8")
             data = json.loads(payload)
     except urllib.error.HTTPError as exc:

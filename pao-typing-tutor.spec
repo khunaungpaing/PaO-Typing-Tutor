@@ -28,6 +28,7 @@ a = Analysis(
         ("LICENSE", "."),
     ],
     hiddenimports=[
+        "certifi",
         "qtawesome",
         "qtawesome.iconic_font",
         "urllib.request",

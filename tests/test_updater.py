@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import io
 import json
+import ssl
+import tempfile
 import unittest
 import urllib.error
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from core.updater import (
     ReleaseAsset,
     ReleaseInfo,
+    build_ssl_context,
     fetch_latest_release,
     find_platform_asset,
     get_default_download_path,
@@ -151,6 +155,7 @@ class TestFetchLatestRelease(unittest.TestCase):
         self.assertEqual(info.version, "1.1.0")
         self.assertTrue(info.is_newer)
         self.assertIn("Added audio effects", info.body)
+        self.assertIsInstance(mock_urlopen.call_args.kwargs.get("context"), ssl.SSLContext)
 
     @patch("urllib.request.urlopen")
     def test_fetch_success_up_to_date(self, mock_urlopen: MagicMock) -> None:
@@ -210,6 +215,31 @@ class TestDownloadPath(unittest.TestCase):
         path = get_default_download_path("Pa-O-Typing-Tutor-v1.0.0.dmg")
         self.assertEqual(path.name, "Pa-O-Typing-Tutor-v1.0.0.dmg")
         self.assertTrue(path.parent.is_dir())
+
+
+class TestSSLContext(unittest.TestCase):
+    """Test SSL context CA resolution for macOS/bundled environments."""
+
+    def test_uses_certifi_when_available(self) -> None:
+        with tempfile.NamedTemporaryFile() as tmp:
+            fake_certifi = MagicMock()
+            fake_certifi.where.return_value = tmp.name
+            with patch("core.updater.certifi", fake_certifi), \
+                 patch("ssl.create_default_context", return_value=MagicMock(spec=ssl.SSLContext)) as mock_ctx:
+                ctx = build_ssl_context()
+                mock_ctx.assert_called_once_with(cafile=tmp.name)
+                self.assertIs(ctx, mock_ctx.return_value)
+
+    def test_falls_back_to_system_ca_when_default_missing(self) -> None:
+        with tempfile.NamedTemporaryFile() as tmp:
+            fake_paths = MagicMock(cafile="/nonexistent/openssl/cert.pem")
+            with patch("core.updater.certifi", None), \
+                 patch("core.updater._SYSTEM_CA_CANDIDATES", (tmp.name,)), \
+                 patch("ssl.get_default_verify_paths", return_value=fake_paths), \
+                 patch("ssl.create_default_context", return_value=MagicMock(spec=ssl.SSLContext)) as mock_ctx:
+                ctx = build_ssl_context()
+                mock_ctx.assert_called_once_with(cafile=tmp.name)
+                self.assertIs(ctx, mock_ctx.return_value)
 
 
 if __name__ == "__main__":

@@ -122,6 +122,7 @@ jobs:
 
             ### 🆕 What's New in ${{ github.ref_name }}
             - **Fixed Shifted Key Input (`ဂ` & all Shift-layer symbols/digits)**: Pressing `Shift + ;` (and other shifted punctuation/number keys like `<`, `>`, `{`, `}`, `|`, `~`, `!`–`&`) now resolves to the physical US-QWERTY key and inserts the proper Pa-O character (`ဂ`, `၊`, `။`, `ဧ`, `ဪ`, `ၑ`, `ဎ`, etc.) instead of raw punctuation.
+            - **Fixed In-App Update Check SSL Error**: Bundled `certifi` root CA certificates with system CA bundle fallback so checking and downloading updates over HTTPS works reliably on packaged macOS and Windows builds.
             - **Lesson View Zoom & Width Controls**: Scale the lesson text and input box between **60% and 200%** (`−` / `100%` / `+` buttons, `Ctrl/Cmd + +/-/0`, or `Ctrl/Cmd + Wheel`), toggle horizontal lesson width (`100%` / `80%` / `65%`), and drag the vertical splitter between the lesson area and virtual keyboard.
             - **Compact Single-Row Header**: Combined the app title, lesson selector, live metrics (`Time`, `WPM`, `CPM`, `Accuracy`), language picker, and action buttons into one unified top bar to maximize typing space.
 

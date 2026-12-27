@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
-from core.updater import ReleaseInfo, fetch_latest_release
+from core.updater import ReleaseInfo, build_ssl_context, fetch_latest_release
 
 CHUNK_SIZE = 65536  # 64 KB streaming chunk size
 
@@ -69,7 +69,7 @@ class DownloadUpdateWorker(QThread):
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=30.0) as response:
+            with urllib.request.urlopen(req, timeout=30.0, context=build_ssl_context()) as response:
                 total_bytes = int(response.headers.get("Content-Length", 0))
                 downloaded = 0
 
