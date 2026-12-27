@@ -16,18 +16,19 @@ class MetricsBar(QFrame):
         super().__init__(parent)
         self.localize_digits = localize_digits or (lambda value: value)
         self.setObjectName("metricsBar")
-        self.setFixedHeight(60)
+        self.setFixedHeight(44)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
+        layout.setSpacing(5)
         self.values: Dict[str, QLabel] = {}
         self.headings: Dict[str, QLabel] = {}
         for key, title in (("time", "TIME"), ("wpm", "WPM"), ("cpm", "CPM"), ("accuracy", "ACCURACY")):
             card = QFrame()
             card.setObjectName("metricCard")
+            card.setMinimumWidth(66)
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(14, 6, 14, 6)
-            card_layout.setSpacing(1)
+            card_layout.setContentsMargins(8, 3, 8, 3)
+            card_layout.setSpacing(0)
             heading = QLabel(title)
             heading.setObjectName("metricHeading")
             initial = "00:00" if key == "time" else "0"

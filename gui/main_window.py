@@ -8,17 +8,17 @@ from pathlib import Path
 from typing import Dict, List
 
 from PyQt6.QtCore import QEvent, QObject, QSettings, QStandardPaths, Qt, QTimer
-from PyQt6.QtGui import QFont, QKeyEvent
+from PyQt6.QtGui import QFont, QKeyEvent, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QComboBox, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-    QMainWindow, QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QMainWindow, QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget,
 )
 
 from core.content_store import (
     add_user_lesson, add_user_lessons, import_lessons, load_user_lessons,
 )
 from core.font_features import pao_font
-from core.key_mapping import mapped_character
+from core.key_mapping import mapped_character, normalize_physical_key
 from core.keyboard_layouts import activate_layout, discover_layouts
 from core.localization import Localizer
 from core.metrics import MetricsCalculator
@@ -78,8 +78,8 @@ class MainWindow(QMainWindow):
         self.finished = False
         self.error_history: List[CharacterResult] = []
         self.setWindowTitle(NATIVE_WINDOW_TITLE)
-        self.setMinimumSize(820, 660)
-        self.resize(1100, 820)
+        self.setMinimumSize(940, 660)
+        self.resize(1140, 820)
         self._build_ui()
         self._translate_ui()
         self._apply_theme()
@@ -138,22 +138,23 @@ class MainWindow(QMainWindow):
         top_bar = QFrame()
         top_bar.setObjectName("topBar")
         header = QHBoxLayout(top_bar)
-        header.setContentsMargins(14, 8, 14, 8)
+        header.setContentsMargins(12, 6, 12, 6)
         header.setSpacing(8)
         self.title_label = QLabel()
         self.title_label.setObjectName("appTitle")
-        self.title_label.setMaximumWidth(520)
+        self.title_label.setMaximumWidth(280)
         self.lesson_picker = QComboBox()
+        self.lesson_picker.setMinimumWidth(140)
         self.lesson_picker.addItems([lesson["title"] for lesson in self.lessons])
         self.lesson_picker.currentIndexChanged.connect(self._load_lesson)
         self.previous_button = QPushButton()
         self.previous_button.setObjectName("secondaryButton")
-        self.previous_button.setFixedSize(42, 42)
+        self.previous_button.setFixedSize(34, 36)
         self.previous_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.previous_button.clicked.connect(self._previous_lesson)
         self.next_button = QPushButton()
         self.next_button.setObjectName("secondaryButton")
-        self.next_button.setFixedSize(42, 42)
+        self.next_button.setFixedSize(34, 36)
         self.next_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.next_button.clicked.connect(self._next_lesson)
         self.language_picker = QComboBox()
@@ -167,44 +168,50 @@ class MainWindow(QMainWindow):
         self.interface_icon.setObjectName("contextIcon")
         self.interface_label = QLabel()
         self.interface_label.setObjectName("contextLabel")
+        self.interface_label.hide()
         self.add_lesson_button = QPushButton()
         self.add_lesson_button.setObjectName("iconButton")
-        self.add_lesson_button.setFixedSize(42, 42)
+        self.add_lesson_button.setFixedSize(36, 36)
         self.add_lesson_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.add_lesson_button.clicked.connect(self._open_lesson_editor)
         self.manage_lessons_button = QPushButton()
         self.manage_lessons_button.setObjectName("iconButton")
-        self.manage_lessons_button.setFixedSize(42, 42)
+        self.manage_lessons_button.setFixedSize(36, 36)
         self.manage_lessons_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.manage_lessons_button.clicked.connect(self._open_manage_lessons)
         self.about_button = QPushButton()
         self.about_button.setObjectName("iconButton")
-        self.about_button.setFixedSize(42, 42)
+        self.about_button.setFixedSize(36, 36)
         self.about_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.about_button.clicked.connect(self._open_about_dialog)
-        header.addWidget(self.title_label, 1)
-        header.addStretch()
-        header.addWidget(self.interface_icon)
-        header.addWidget(self.interface_label)
-        header.addWidget(self.language_picker)
-        header.addWidget(self.add_lesson_button)
-        header.addWidget(self.manage_lessons_button)
-        header.addWidget(self.about_button)
-        layout.addWidget(top_bar)
 
         lesson_bar = QFrame()
         lesson_bar.setObjectName("lessonBar")
         lesson_layout = QHBoxLayout(lesson_bar)
-        lesson_layout.setContentsMargins(8, 6, 8, 6)
-        lesson_layout.setSpacing(8)
+        lesson_layout.setContentsMargins(0, 0, 0, 0)
+        lesson_layout.setSpacing(4)
         lesson_layout.addWidget(self.previous_button)
         lesson_layout.addWidget(self.lesson_picker, 1)
         lesson_layout.addWidget(self.next_button)
-        layout.addWidget(lesson_bar)
 
         self.metrics = MetricsBar(self.localizer.localize_digits)
-        layout.addWidget(self.metrics)
+
+        actions_row = QHBoxLayout()
+        actions_row.setContentsMargins(0, 0, 0, 0)
+        actions_row.setSpacing(4)
+        actions_row.addWidget(self.interface_icon)
+        actions_row.addWidget(self.language_picker)
+        actions_row.addWidget(self.add_lesson_button)
+        actions_row.addWidget(self.manage_lessons_button)
+        actions_row.addWidget(self.about_button)
+
+        header.addWidget(self.title_label)
+        header.addWidget(lesson_bar, 2)
+        header.addWidget(self.metrics, 2)
+        header.addLayout(actions_row)
+        layout.addWidget(top_bar)
         self.typing_area = TypingArea()
+        self.typing_area.set_font_family(self.font_family)
         self.target_label = self.typing_area.target_label
         self.input_edit = self.typing_area.input_edit
         self.hint_label = self.typing_area.hint_label
@@ -214,7 +221,8 @@ class MainWindow(QMainWindow):
         self.input_edit.installEventFilter(self)
         self.restart_button.clicked.connect(self._restart)
         self.sound_button.toggled.connect(self._toggle_sound)
-        layout.addWidget(self.typing_area, 2)
+        self.typing_area.zoom_changed.connect(self._on_zoom_changed)
+        self.typing_area.width_changed.connect(self._on_width_changed)
 
         keyboard_card = QFrame()
         keyboard_card.setObjectName("keyboardCard")
@@ -222,7 +230,19 @@ class MainWindow(QMainWindow):
         keyboard_layout.setContentsMargins(10, 8, 10, 6)
         self.keyboard = VirtualKeyboard(Path(self.keyboard_font_path), self.font_family)
         keyboard_layout.addWidget(self.keyboard)
-        layout.addWidget(keyboard_card, 2)
+
+        self.main_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.main_splitter.setObjectName("mainSplitter")
+        self.main_splitter.setChildrenCollapsible(False)
+        self.main_splitter.setHandleWidth(6)
+        self.main_splitter.addWidget(self.typing_area)
+        self.main_splitter.addWidget(keyboard_card)
+        self.main_splitter.setStretchFactor(0, 1)
+        self.main_splitter.setStretchFactor(1, 1)
+        layout.addWidget(self.main_splitter, 1)
+
+        self._restore_view_settings()
+        self._install_zoom_shortcuts()
         self.setCentralWidget(root)
         self._refresh_icons()
 
@@ -270,39 +290,46 @@ class MainWindow(QMainWindow):
             QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
             QLabel {{ background: transparent; }}
             #topBar {{ background: #111a2b; border: 1px solid #1d2b42; border-radius: 10px; }}
-            #appTitle {{ font-size: 18px; font-weight: 700; color: #f8fafc; }}
+            #appTitle {{ font-size: 15px; font-weight: 700; color: #f8fafc; }}
             #contextLabel {{ color: #91a2b9; font-size: 11px; font-weight: 600; }}
             #contextIcon {{ min-width: 16px; max-width: 16px; }}
             #lessonBar {{ background: transparent; }}
             QComboBox {{ background: #172235; border: 1px solid #2b3a52;
-                border-radius: 10px; padding: 6px 30px 6px 10px; color: #edf2f9; min-height: 20px; }}
+                border-radius: 10px; padding: 5px 26px 5px 10px; color: #edf2f9; min-height: 24px; }}
             QComboBox:hover {{ border-color: #4a5e7a; }}
             QComboBox:focus {{ border: 1px solid #7c6df2; }}
-            QComboBox::drop-down {{ border: 0; width: 28px; }}
+            QComboBox::drop-down {{ border: 0; width: 24px; }}
             QComboBox QAbstractItemView {{ background: #172235; border: 1px solid #344661;
                 border-radius: 10px; padding: 4px; selection-background-color: #6d5ce7; }}
-            QComboBox#languagePicker {{ min-width: 100px; max-width: 130px; }}
+            QComboBox#languagePicker {{ min-width: 78px; max-width: 96px; }}
             #practiceCard {{ background: #111a2b; border: 1px solid #1d2b42; border-radius: 10px; }}
             #typingInput {{ background: #0c1424; border: 1px solid #2a3951;
                 border-radius: 10px; padding: 9px 13px; color: #f8fafc;
                 font-size: 18px; min-height: 28px; selection-background-color: #6757df; }}
             #typingInput:focus {{ border: 2px solid #7565e8; padding: 8px 12px; }}
             #metricsBar {{ background: transparent; }}
-            #metricCard {{ background: #111a2b; border: 1px solid #1d2b42; border-radius: 10px; }}
-            #metricHeading {{ color: #7f91ab; font-size: 9px; font-weight: 700; }}
-            #metricValue {{ color: #f5f7fb; font-size: 20px; font-weight: 700; }}
-            #targetText {{ background: #0c1424; border: 1px solid #17243a; border-radius: 10px;
+            #metricCard {{ background: #0c1424; border: 1px solid #1d2b42; border-radius: 8px; }}
+            #metricHeading {{ color: #7f91ab; font-size: 8px; font-weight: 700; }}
+            #metricValue {{ color: #f5f7fb; font-size: 15px; font-weight: 700; }}
+            #targetScroll {{ background: #0c1424; border: 1px solid #17243a; border-radius: 10px; }}
+            #targetText {{ background: transparent; border: 0;
                 padding: 16px; font-size: 26px; line-height: 1.4; }}
             #hintText {{ color: #93a4bc; font-size: 11px; }}
             #primaryButton {{ background: #6d5ce7; color: white; border: 0; border-radius: 10px;
                 padding: 8px 16px; font-weight: 700; }}
             #primaryButton:hover {{ background: #7b6bef; }}
             #primaryButton:pressed {{ background: #5b4bc9; }}
-            #secondaryButton, #iconButton {{ background: #151f31; color: #d9e2ef;
+            #secondaryButton, #iconButton, #compactButton {{ background: #151f31; color: #d9e2ef;
                 border: 1px solid #2b3a52; border-radius: 10px; padding: 6px; font-weight: 600; }}
-            #secondaryButton:hover, #iconButton:hover {{ background: #1c2940; border-color: #647d9f; }}
+            #compactButton {{ font-size: 11px; padding: 4px 10px; }}
+            #secondaryButton:hover, #iconButton:hover, #compactButton:hover {{
+                background: #1c2940; border-color: #647d9f; }}
             #iconButton:checked {{ background: #352e66; border-color: #7867ff; }}
-            #secondaryButton:disabled {{ color: #4c5b70; border-color: #1b293d; background: #101827; }}
+            #secondaryButton:disabled, #iconButton:disabled {{
+                color: #4c5b70; border-color: #1b293d; background: #101827; }}
+            QSplitter#mainSplitter::handle:vertical {{
+                background: #1b273c; border-radius: 2px; margin: 1px 160px; }}
+            QSplitter#mainSplitter::handle:vertical:hover {{ background: #6d5ce7; }}
             #keyboardCard {{ background: #0e1727; border: 1px solid #1d2b42; border-radius: 10px; }}
             #keyboardKey {{ background: #1b2940; color: #c8d3e2; border: 1px solid #2e405b;
                 border-radius: 8px; padding: 1px; font-family: '{self.keyboard.font_family}';
@@ -349,25 +376,26 @@ class MainWindow(QMainWindow):
                 border: 1px solid #713246; }}
             #contentDialog #dangerButton:hover {{ background: #562437; border-color: #a34460; }}
         """)
-        title_font = pao_font(self.font_family, 22)
+        title_font = pao_font(self.font_family, 15)
         title_font.setWeight(QFont.Weight.Bold)
         self.title_label.setFont(title_font)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """Translate physical QWERTY events into Pa-O Unicode input."""
         if watched is self.input_edit and isinstance(event, QKeyEvent):
-            key = event.key()
+            raw_key = event.key()
+            key = normalize_physical_key(raw_key)
             if event.type() == QEvent.Type.KeyRelease:
                 self.keyboard.set_pressed_key(None)
-                if key == Qt.Key.Key_Shift.value:
+                if raw_key == Qt.Key.Key_Shift.value:
                     self.keyboard.set_shifted(False)
                     return True
                 self.keyboard.set_shifted(bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
             if event.type() == QEvent.Type.KeyPress:
-                if key == Qt.Key.Key_Shift.value:
+                if raw_key == Qt.Key.Key_Shift.value:
                     self.keyboard.set_shifted(True)
                     return True
-                shifted = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+                shifted = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier) or (key != raw_key)
                 self.keyboard.set_shifted(shifted)
                 shortcut_modifiers = (Qt.KeyboardModifier.ControlModifier
                                       | Qt.KeyboardModifier.AltModifier
@@ -496,10 +524,69 @@ class MainWindow(QMainWindow):
         self.restart_button.setIcon(icon(self, "undo"))
         self.sound_button.setIcon(icon(
             self, "volume-off" if self.sound_button.isChecked() else "volume-high"))
+        self.typing_area.zoom_out_button.setIcon(icon(self, "zoom-out"))
+        self.typing_area.zoom_in_button.setIcon(icon(self, "zoom-in"))
+        self.typing_area.width_button.setIcon(icon(self, "width"))
         self.interface_icon.setPixmap(icon(self, "globe").pixmap(15, 15))
         self.add_lesson_button.setIcon(icon(self, "plus"))
         self.manage_lessons_button.setIcon(icon(self, "list"))
         self.about_button.setIcon(icon(self, "info"))
+
+    def _install_zoom_shortcuts(self) -> None:
+        """Bind Ctrl/Cmd + +, -, and 0 to lesson view zooming."""
+        for sequence, handler in (
+            (QKeySequence.StandardKey.ZoomIn, self.typing_area.zoom_in),
+            (QKeySequence("Ctrl+="), self.typing_area.zoom_in),
+            (QKeySequence.StandardKey.ZoomOut, self.typing_area.zoom_out),
+            (QKeySequence("Ctrl+0"), self.typing_area.reset_zoom),
+        ):
+            shortcut = QShortcut(sequence, self)
+            shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+            shortcut.activated.connect(handler)
+
+    def _restore_view_settings(self) -> None:
+        """Restore saved zoom, lesson width, and splitter proportions."""
+        try:
+            saved_zoom = int(self.settings.value("lesson_zoom", 100))
+        except (TypeError, ValueError):
+            saved_zoom = 100
+        try:
+            saved_width = int(self.settings.value("lesson_width", 100))
+        except (TypeError, ValueError):
+            saved_width = 100
+        self.typing_area.set_zoom(saved_zoom)
+        self.typing_area.set_width_percent(saved_width)
+
+        raw_sizes = self.settings.value("lesson_splitter_sizes")
+        if isinstance(raw_sizes, list) and len(raw_sizes) == 2:
+            try:
+                sizes = [int(value) for value in raw_sizes]
+            except (TypeError, ValueError):
+                sizes = []
+            if len(sizes) == 2 and all(size > 0 for size in sizes):
+                self.main_splitter.setSizes(sizes)
+
+    def _on_zoom_changed(self, zoom: int) -> None:
+        self.settings.setValue("lesson_zoom", zoom)
+        self._update_view_controls()
+
+    def _on_width_changed(self, width: int) -> None:
+        self.settings.setValue("lesson_width", width)
+        self._update_view_controls()
+
+    def _update_view_controls(self) -> None:
+        t = self.localizer.text
+        zoom = self.typing_area.zoom_percent
+        width = self.typing_area.width_percent
+        self.typing_area.zoom_out_button.setText("")
+        self.typing_area.zoom_in_button.setText("")
+        self.typing_area.zoom_reset_button.setText(self.localizer.localize_digits(f"{zoom}%"))
+        self.typing_area.width_button.setText(self.localizer.localize_digits(f"{width}%"))
+        self.typing_area.zoom_out_button.setToolTip(t("controls.zoom_out"))
+        self.typing_area.zoom_reset_button.setToolTip(t("controls.zoom_reset"))
+        self.typing_area.zoom_in_button.setToolTip(t("controls.zoom_in"))
+        self.typing_area.width_button.setToolTip(t(
+            "controls.lesson_width", width=self.localizer.localize_digits(str(width))))
 
     def _open_about_dialog(self) -> None:
         dialog = AboutDialog(self, self.assets_directory)
@@ -526,6 +613,7 @@ class MainWindow(QMainWindow):
         self.about_button.setToolTip(t("controls.about"))
         self.language_picker.setToolTip(t("controls.language"))
         self.input_edit.setPlaceholderText(t("typing.placeholder"))
+        self._update_view_controls()
         self.metrics.set_titles({key: t(f"metrics.{key}") for key in self.metrics.headings})
 
     def _on_text_changed(self, text: str) -> None:
@@ -745,6 +833,7 @@ class MainWindow(QMainWindow):
         return self.localizer.text("typing.space") if character == " " else repr(character)
 
     def closeEvent(self, event: object) -> None:
-        """Stop background timer before closing."""
+        """Stop background timer and persist view layout before closing."""
         self.timer.stop()
+        self.settings.setValue("lesson_splitter_sizes", self.main_splitter.sizes())
         super().closeEvent(event)  # type: ignore[arg-type]

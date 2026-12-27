@@ -33,6 +33,10 @@ _AWESOME = {
     "book": "fa6s.book-open",
     "keyboard": "fa6s.keyboard",
     "plus": "fa6s.plus",
+    "minus": "fa6s.minus",
+    "zoom-in": "fa6s.magnifying-glass-plus",
+    "zoom-out": "fa6s.magnifying-glass-minus",
+    "width": "fa6s.arrows-left-right",
     "list": "fa6s.list-ul",
     "info": "fa6s.circle-info",
 }
